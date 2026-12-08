@@ -18,7 +18,7 @@ type Agreement struct {
 	Contract           *IssuerID             `xml:"ram:ContractReferencedDocument,omitempty"`
 	AdditionalDocument []*AdditionalDocument `xml:"ram:AdditionalReferencedDocument,omitempty"`
 	BuyerAgent         *Party                `xml:"ram:BuyerAgentTradeParty,omitempty"`
-	Project            *Project              `xml:"ram:SpecifiedProcurringProject,omitempty"`
+	Project            *Project              `xml:"ram:SpecifiedProcuringProject,omitempty"`
 }
 
 // DeliveryTerms defines the structure of the ApplicableTradeDeliveryTerms of the

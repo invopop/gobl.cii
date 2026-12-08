@@ -394,6 +394,12 @@ func newProduct(it *org.Item) *Product {
 	// BG-32: item attributes
 	p.Characteristics = newCharacteristics(it.Attributes)
 
+	// BT-159: Item country of origin
+	if it.Origin != "" {
+		origin := it.Origin.String()
+		p.Origin = &origin
+	}
+
 	for _, id := range it.Identities {
 		// BT-157: Standard identifier (has scheme ID extension)
 		if id.Ext.Has(iso.ExtKeySchemeID) {

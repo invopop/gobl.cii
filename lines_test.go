@@ -469,3 +469,32 @@ func TestSubLinesRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+func TestItemOriginRoundTrip(t *testing.T) {
+	env := loadEnvelope(t, "en16931/invoice-de-de.json")
+	inv, ok := env.Extract().(*bill.Invoice)
+	require.True(t, ok)
+
+	inv.Lines[0].Item.Origin = "ES"
+	require.NoError(t, env.Calculate())
+
+	doc, err := cii.ExportInvoice(env)
+	require.NoError(t, err)
+
+	// BT-159: item country of origin
+	require.NotNil(t, doc.Transaction.Lines[0].Product.Origin)
+	assert.Equal(t, "ES", *doc.Transaction.Lines[0].Product.Origin)
+	for _, l := range doc.Transaction.Lines[1:] {
+		assert.Nil(t, l.Product.Origin)
+	}
+
+	data, err := cii.Encode(doc)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "<ram:OriginTradeCountry>")
+
+	parsed, err := parseCII(data)
+	require.NoError(t, err)
+	out, ok := parsed.Extract().(*bill.Invoice)
+	require.True(t, ok)
+	assert.Equal(t, "ES", out.Lines[0].Item.Origin.String())
+}
