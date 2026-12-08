@@ -138,3 +138,34 @@ func TestOrderingCost(t *testing.T) {
 		assert.Equal(t, cbc.Code("1287:65464"), out.Ordering.Cost)
 	})
 }
+
+func TestOrderingProjectRoundTrip(t *testing.T) {
+	env := loadEnvelope(t, "en16931/invoice-de-de.json")
+	inv, ok := env.Extract().(*bill.Invoice)
+	require.True(t, ok)
+	if inv.Ordering == nil {
+		inv.Ordering = &bill.Ordering{}
+	}
+	inv.Ordering.Projects = []*org.DocumentRef{
+		{Code: "PR12345678", Description: "Project reference"},
+	}
+	require.NoError(t, env.Calculate())
+
+	doc, err := cii.ExportInvoice(env)
+	require.NoError(t, err)
+	data, err := cii.Encode(doc)
+	require.NoError(t, err)
+
+	// BT-11: the element name must match the CII schema
+	assert.Contains(t, string(data), "<ram:SpecifiedProcuringProject>")
+	assert.NotContains(t, string(data), "Procurring")
+
+	parsed, err := parseCII(data)
+	require.NoError(t, err)
+	out, ok := parsed.Extract().(*bill.Invoice)
+	require.True(t, ok)
+	require.NotNil(t, out.Ordering)
+	require.Len(t, out.Ordering.Projects, 1)
+	assert.Equal(t, cbc.Code("PR12345678"), out.Ordering.Projects[0].Code)
+	assert.Equal(t, "Project reference", out.Ordering.Projects[0].Description)
+}
