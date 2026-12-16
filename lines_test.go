@@ -498,3 +498,32 @@ func TestItemOriginRoundTrip(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "ES", out.Lines[0].Item.Origin.String())
 }
+
+func TestItemRefRoundTrip(t *testing.T) {
+	env := loadEnvelope(t, "en16931/invoice-de-de.json")
+	inv, ok := env.Extract().(*bill.Invoice)
+	require.True(t, ok)
+
+	inv.Lines[0].Item.Ref = "10010084"
+	require.NoError(t, env.Calculate())
+
+	doc, err := cii.ExportInvoice(env)
+	require.NoError(t, err)
+
+	// BT-155: item seller's identifier
+	require.NotNil(t, doc.Transaction.Lines[0].Product.SellerAssignedID)
+	assert.Equal(t, "10010084", *doc.Transaction.Lines[0].Product.SellerAssignedID)
+	for _, l := range doc.Transaction.Lines[1:] {
+		assert.Nil(t, l.Product.SellerAssignedID)
+	}
+
+	data, err := cii.Encode(doc)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "<ram:SellerAssignedID>10010084</ram:SellerAssignedID>")
+
+	parsed, err := parseCII(data)
+	require.NoError(t, err)
+	out, ok := parsed.Extract().(*bill.Invoice)
+	require.True(t, ok)
+	assert.Equal(t, cbc.Code("10010084"), out.Lines[0].Item.Ref)
+}

@@ -4,7 +4,7 @@
 		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a2",
 		"dig": {
 			"alg": "sha256",
-			"val": "65eac66d577fc9c7a0e89e2abe295134088f8e10390fe35839e601dc1edb3f16"
+			"val": "f8dc6fb585310d4d7829b408ef0972b4e5de0a06edea4ea1f7cb1393095dfa76"
 		}
 	},
 	"doc": {
@@ -90,6 +90,7 @@
 				"i": 1,
 				"quantity": "20",
 				"item": {
+					"ref": "10010084",
 					"name": "Development services",
 					"description": "Development services for project 123",
 					"price": "90.00",

@@ -400,6 +400,12 @@ func newProduct(it *org.Item) *Product {
 		p.Origin = &origin
 	}
 
+	// BT-155: Item seller's identifier
+	if it.Ref != "" {
+		ref := it.Ref.String()
+		p.SellerAssignedID = &ref
+	}
+
 	for _, id := range it.Identities {
 		// BT-157: Standard identifier (has scheme ID extension)
 		if id.Ext.Has(iso.ExtKeySchemeID) {
