@@ -219,3 +219,52 @@ func TestMapGOBLTaxIDScheme(t *testing.T) {
 		assert.Equal(t, "GST", mapGOBLTaxIDScheme(id))
 	})
 }
+
+func TestGoblPartyRepeatedLegalIdentity(t *testing.T) {
+	parse := func(id, globalID *PartyID) *org.Party {
+		party := &Party{
+			Name:              "Le Vendeur",
+			LegalOrganization: &LegalOrganization{ID: &PartyID{SchemeID: "0002", Value: "301921201"}},
+		}
+		if id != nil {
+			party.ID = []*PartyID{id}
+		}
+		if globalID != nil {
+			party.GlobalID = []*PartyID{globalID}
+		}
+		return goblNewParty(party)
+	}
+
+	t.Run("drops a global ID with the same code and scheme", func(t *testing.T) {
+		p := parse(nil, &PartyID{SchemeID: "0002", Value: "301921201"})
+
+		require.Len(t, p.Identities, 1)
+		assert.Equal(t, org.IdentityScopeLegal, p.Identities[0].Scope)
+		assert.Equal(t, cbc.Code("301921201"), p.Identities[0].Code)
+	})
+
+	t.Run("drops an ID with the same code and scheme", func(t *testing.T) {
+		p := parse(&PartyID{SchemeID: "0002", Value: "301921201"}, nil)
+
+		require.Len(t, p.Identities, 1)
+		assert.Equal(t, org.IdentityScopeLegal, p.Identities[0].Scope)
+	})
+
+	t.Run("keeps a different code under the same scheme", func(t *testing.T) {
+		p := parse(nil, &PartyID{SchemeID: "0002", Value: "732829320"})
+
+		require.Len(t, p.Identities, 2)
+	})
+
+	t.Run("keeps the same code under another scheme", func(t *testing.T) {
+		p := parse(nil, &PartyID{SchemeID: "0009", Value: "301921201"})
+
+		require.Len(t, p.Identities, 2)
+	})
+
+	t.Run("keeps the same code with no scheme", func(t *testing.T) {
+		p := parse(&PartyID{Value: "301921201"}, nil)
+
+		require.Len(t, p.Identities, 2)
+	})
+}
