@@ -4,7 +4,7 @@
 		"uuid": "0195ce71-dc9c-72c8-bf2c-9890a4a9f0a2",
 		"dig": {
 			"alg": "sha256",
-			"val": "bd35519f0814808ee71272c3164a04d98fbac71bb4b4bd7387364e1f193a5be9"
+			"val": "bd0a9901655c82b097ebc302680fc0cd5f1d865868b91a61b18badbde1551c7b"
 		}
 	},
 	"doc": {
@@ -76,12 +76,6 @@
 					"code": "82073111500037",
 					"ext": {
 						"iso-scheme-id": "0009"
-					}
-				},
-				{
-					"code": "820731115",
-					"ext": {
-						"iso-scheme-id": "0002"
 					}
 				}
 			],

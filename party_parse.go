@@ -33,6 +33,8 @@ func goblNewParty(party *Party) *org.Party {
 		}
 	}
 
+	var legal *org.Identity
+
 	// BT-30/BT-47: Legal registration identifier
 	if party.LegalOrganization != nil && party.LegalOrganization.ID != nil && party.LegalOrganization.ID.Value != "" {
 		identity := &org.Identity{
@@ -44,6 +46,7 @@ func goblNewParty(party *Party) *org.Party {
 				iso.ExtKeySchemeID: cbc.Code(party.LegalOrganization.ID.SchemeID),
 			})
 		}
+		legal = identity
 		p.Identities = append(p.Identities, identity)
 	}
 
@@ -59,6 +62,9 @@ func goblNewParty(party *Party) *org.Party {
 			identity.Ext = tax.ExtensionsOf(cbc.CodeMap{
 				iso.ExtKeySchemeID: cbc.Code(partyID.SchemeID),
 			})
+		}
+		if repeatsIdentity(legal, identity) {
+			continue
 		}
 		p.Identities = append(p.Identities, identity)
 	}
@@ -81,10 +87,21 @@ func goblNewParty(party *Party) *org.Party {
 			Code: cbc.Code(gid.Value),
 		}
 		identity.Ext = identity.Ext.Set(iso.ExtKeySchemeID, cbc.Code(gid.SchemeID))
+		if repeatsIdentity(legal, identity) {
+			continue
+		}
 		p.Identities = append(p.Identities, identity)
 	}
 
 	return p
+}
+
+func repeatsIdentity(ref, id *org.Identity) bool {
+	if ref == nil || id == nil {
+		return false
+	}
+	return ref.Code == id.Code &&
+		ref.Ext.Get(iso.ExtKeySchemeID) == id.Ext.Get(iso.ExtKeySchemeID)
 }
 
 func goblPartyContact(party *Party, p *org.Party) {
