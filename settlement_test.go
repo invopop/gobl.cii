@@ -7,6 +7,7 @@ import (
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/pay"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -267,5 +268,102 @@ func TestParseTaxNotes(t *testing.T) {
 		if inv.Tax != nil {
 			assert.Empty(t, inv.Tax.Notes)
 		}
+	})
+}
+
+func TestCreditTransferAccountName(t *testing.T) {
+	t.Run("writes AccountName and round-trips with IBAN and number", func(t *testing.T) {
+		env := loadEnvelope(t, "en16931/invoice-minimal.json")
+		inv, ok := env.Extract().(*bill.Invoice)
+		require.True(t, ok)
+
+		inv.Payment = &bill.PaymentDetails{
+			Instructions: &pay.Instructions{
+				Key: pay.MeansKeyCreditTransfer,
+				CreditTransfer: []*pay.CreditTransfer{
+					{
+						IBAN:   "FR7612345678901234567890123",
+						BIC:    "BNPAFRPPXXX",
+						Number: "12345678901",
+						Name:   "SBA Concept SARL",
+					},
+				},
+			},
+		}
+		require.NoError(t, env.Calculate())
+
+		doc, err := cii.ExportInvoice(env)
+		require.NoError(t, err)
+		require.Len(t, doc.Transaction.Settlement.PaymentMeans, 1)
+		pm := doc.Transaction.Settlement.PaymentMeans[0]
+		require.NotNil(t, pm.Creditor)
+		assert.Equal(t, "FR7612345678901234567890123", pm.Creditor.IBAN)
+		assert.Equal(t, "SBA Concept SARL", pm.Creditor.Name)
+		assert.Equal(t, "12345678901", pm.Creditor.Number)
+
+		data, err := cii.Encode(doc)
+		require.NoError(t, err)
+		assert.Contains(t, string(data), "<ram:AccountName>SBA Concept SARL</ram:AccountName>")
+
+		parsed, err := parseCII(data)
+		require.NoError(t, err)
+		parsedInv, ok := parsed.Extract().(*bill.Invoice)
+		require.True(t, ok)
+		require.NotNil(t, parsedInv.Payment)
+		require.NotNil(t, parsedInv.Payment.Instructions)
+		require.Len(t, parsedInv.Payment.Instructions.CreditTransfer, 1)
+		ct := parsedInv.Payment.Instructions.CreditTransfer[0]
+		assert.Equal(t, cbc.Code("FR7612345678901234567890123"), ct.IBAN)
+		assert.Equal(t, "SBA Concept SARL", ct.Name)
+		assert.Equal(t, cbc.Code("12345678901"), ct.Number)
+		assert.Equal(t, cbc.Code("BNPAFRPPXXX"), ct.BIC)
+	})
+
+	t.Run("writes AccountName when only Name is set", func(t *testing.T) {
+		env := loadEnvelope(t, "en16931/invoice-minimal.json")
+		inv, ok := env.Extract().(*bill.Invoice)
+		require.True(t, ok)
+
+		inv.Payment = &bill.PaymentDetails{
+			Instructions: &pay.Instructions{
+				Key: pay.MeansKeyCreditTransfer,
+				CreditTransfer: []*pay.CreditTransfer{
+					{
+						Name: "Account Holder GmbH",
+					},
+				},
+			},
+		}
+		require.NoError(t, env.Calculate())
+
+		doc, err := cii.ExportInvoice(env)
+		require.NoError(t, err)
+		require.Len(t, doc.Transaction.Settlement.PaymentMeans, 1)
+		require.NotNil(t, doc.Transaction.Settlement.PaymentMeans[0].Creditor)
+		assert.Equal(t, "Account Holder GmbH", doc.Transaction.Settlement.PaymentMeans[0].Creditor.Name)
+	})
+
+	t.Run("omits AccountName when Name is empty", func(t *testing.T) {
+		env := loadEnvelope(t, "en16931/invoice-minimal.json")
+		inv, ok := env.Extract().(*bill.Invoice)
+		require.True(t, ok)
+
+		inv.Payment = &bill.PaymentDetails{
+			Instructions: &pay.Instructions{
+				Key: pay.MeansKeyCreditTransfer,
+				CreditTransfer: []*pay.CreditTransfer{
+					{
+						IBAN: "DE89370400440532013000",
+					},
+				},
+			},
+		}
+		require.NoError(t, env.Calculate())
+
+		doc, err := cii.ExportInvoice(env)
+		require.NoError(t, err)
+		data, err := cii.Encode(doc)
+		require.NoError(t, err)
+		assert.NotContains(t, string(data), "AccountName")
 	})
 }

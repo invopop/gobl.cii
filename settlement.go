@@ -262,6 +262,13 @@ func addPaymentInstructions(stlm *Settlement, instr *pay.Instructions) error {
 			c.IBAN = ct.IBAN.String()
 		}
 
+		if ct.Name != "" {
+			if c == nil {
+				c = &Creditor{}
+			}
+			c.Name = ct.Name
+		}
+
 		if ct.Number != "" {
 			if c == nil {
 				c = &Creditor{}
