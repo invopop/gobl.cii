@@ -42,8 +42,11 @@ func goblNewPaymentDetails(stlm *Settlement) (*bill.PaymentDetails, error) {
 		pymt.Terms = terms
 	}
 
-	if len(stlm.PaymentMeans) > 0 && stlm.PaymentMeans[0].TypeCode != "1" {
-		pymt.Instructions = goblNewInstructions(stlm)
+	if len(stlm.PaymentMeans) > 0 {
+		inst := goblNewInstructions(stlm)
+		if stlm.PaymentMeans[0].TypeCode != "1" || hasInstructionDetails(inst) {
+			pymt.Instructions = inst
+		}
 	}
 
 	if len(stlm.Advance) > 0 {
@@ -150,6 +153,14 @@ func goblNewTerms(settlement *Settlement) (*pay.Terms, error) {
 	}
 
 	return terms, nil
+}
+
+func hasInstructionDetails(inst *pay.Instructions) bool {
+	return inst.Ref != "" ||
+		inst.Detail != "" ||
+		inst.Card != nil ||
+		len(inst.CreditTransfer) > 0 ||
+		inst.DirectDebit != nil
 }
 
 func goblNewInstructions(stlm *Settlement) *pay.Instructions {

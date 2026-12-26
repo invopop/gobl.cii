@@ -1,12 +1,14 @@
 package cii_test
 
 import (
+	"encoding/xml"
 	"testing"
 
 	cii "github.com/invopop/gobl.cii"
 	"github.com/invopop/gobl/bill"
 	"github.com/invopop/gobl/catalogues/untdid"
 	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/pay"
 	"github.com/invopop/gobl/tax"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -268,4 +270,51 @@ func TestParseTaxNotes(t *testing.T) {
 			assert.Empty(t, inv.Tax.Notes)
 		}
 	})
+}
+
+func TestPaymentMeansType1RoundTrip(t *testing.T) {
+	env := loadEnvelope(t, "en16931/invoice-complete.json")
+	inv, ok := env.Extract().(*bill.Invoice)
+	require.True(t, ok)
+
+	inv.Payment = &bill.PaymentDetails{
+		Instructions: &pay.Instructions{
+			Key:    pay.MeansKeyAny,
+			Ref:    "INV-TYPE1-REF",
+			Detail: "Generic bank transfer",
+			CreditTransfer: []*pay.CreditTransfer{
+				{
+					IBAN:   "DE89370400440532013000",
+					BIC:    "COBADEFFXXX",
+					Number: "12345678",
+				},
+			},
+		},
+	}
+	require.NoError(t, env.Calculate())
+
+	doc, err := cii.ExportInvoice(env)
+	require.NoError(t, err)
+	require.Len(t, doc.Transaction.Settlement.PaymentMeans, 1)
+	assert.Equal(t, "1", doc.Transaction.Settlement.PaymentMeans[0].TypeCode)
+
+	xmlBytes, err := xml.Marshal(doc)
+	require.NoError(t, err)
+
+	parsedEnv, err := parseCII(xmlBytes)
+	require.NoError(t, err)
+	parsedInv, ok := parsedEnv.Extract().(*bill.Invoice)
+	require.True(t, ok)
+
+	require.NotNil(t, parsedInv.Payment)
+	require.NotNil(t, parsedInv.Payment.Instructions)
+	assert.Equal(t, pay.MeansKeyAny, parsedInv.Payment.Instructions.Key)
+	assert.Equal(t, cbc.Code("1"), parsedInv.Payment.Instructions.Ext.Get(untdid.ExtKeyPaymentMeans))
+	assert.Equal(t, cbc.Code("INV-TYPE1-REF"), parsedInv.Payment.Instructions.Ref)
+	assert.Equal(t, "Generic bank transfer", parsedInv.Payment.Instructions.Detail)
+	require.Len(t, parsedInv.Payment.Instructions.CreditTransfer, 1)
+	ct := parsedInv.Payment.Instructions.CreditTransfer[0]
+	assert.Equal(t, cbc.Code("DE89370400440532013000"), ct.IBAN)
+	assert.Equal(t, cbc.Code("COBADEFFXXX"), ct.BIC)
+	assert.Equal(t, cbc.Code("12345678"), ct.Number)
 }
