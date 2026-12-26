@@ -3,6 +3,9 @@ package cii
 import (
 	"testing"
 
+	"github.com/invopop/gobl/catalogues/untdid"
+	"github.com/invopop/gobl/cbc"
+	"github.com/invopop/gobl/pay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -145,6 +148,69 @@ func TestGoblNewPaymentDetails(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, pymt)
 		require.NotNil(t, pymt.Instructions)
+	})
+
+	t.Run("payment means type 1 with credit transfer is parsed", func(t *testing.T) {
+		pymt, err := goblNewPaymentDetails(&Settlement{
+			Summary:          &Summary{},
+			PaymentReference: "INV-2026-001",
+			PaymentMeans: []*PaymentMeans{{
+				TypeCode:    "1",
+				Information: "Wire transfer",
+				Creditor: &Creditor{
+					IBAN:   "DE89370400440532013000",
+					Name:   "Example GmbH",
+					Number: "12345678",
+				},
+				CreditorInstitution: &CreditorInstitution{
+					BIC: "COBADEFFXXX",
+				},
+			}},
+		})
+
+		require.NoError(t, err)
+		require.NotNil(t, pymt)
+		require.NotNil(t, pymt.Instructions)
+		assert.Equal(t, pay.MeansKeyAny, pymt.Instructions.Key)
+		assert.Equal(t, cbc.Code("1"), pymt.Instructions.Ext.Get(untdid.ExtKeyPaymentMeans))
+		assert.Equal(t, cbc.Code("INV-2026-001"), pymt.Instructions.Ref)
+		assert.Equal(t, "Wire transfer", pymt.Instructions.Detail)
+		require.Len(t, pymt.Instructions.CreditTransfer, 1)
+		assert.Equal(t, cbc.Code("DE89370400440532013000"), pymt.Instructions.CreditTransfer[0].IBAN)
+		assert.Equal(t, "Example GmbH", pymt.Instructions.CreditTransfer[0].Name)
+		assert.Equal(t, cbc.Code("12345678"), pymt.Instructions.CreditTransfer[0].Number)
+		assert.Equal(t, cbc.Code("COBADEFFXXX"), pymt.Instructions.CreditTransfer[0].BIC)
+	})
+
+	t.Run("payment means type 1 with card or direct debit is parsed", func(t *testing.T) {
+		pymtCard, err := goblNewPaymentDetails(&Settlement{
+			Summary: &Summary{},
+			PaymentMeans: []*PaymentMeans{{
+				TypeCode: "1",
+				Card:     &Card{ID: "4111111111111234", Name: "Jane Doe"},
+			}},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, pymtCard)
+		require.NotNil(t, pymtCard.Instructions)
+		require.NotNil(t, pymtCard.Instructions.Card)
+		assert.Equal(t, "1234", pymtCard.Instructions.Card.Last4)
+		assert.Equal(t, "Jane Doe", pymtCard.Instructions.Card.Holder)
+
+		pymtDD, err := goblNewPaymentDetails(&Settlement{
+			Summary:       &Summary{},
+			CreditorRefID: "DE98ZZZ09999999999",
+			PaymentMeans: []*PaymentMeans{{
+				TypeCode: "1",
+				Debtor:   &DebtorAccount{IBAN: "DE89370400440532013000"},
+			}},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, pymtDD)
+		require.NotNil(t, pymtDD.Instructions)
+		require.NotNil(t, pymtDD.Instructions.DirectDebit)
+		assert.Equal(t, "DE98ZZZ09999999999", pymtDD.Instructions.DirectDebit.Creditor)
+		assert.Equal(t, "DE89370400440532013000", pymtDD.Instructions.DirectDebit.Account)
 	})
 }
 
