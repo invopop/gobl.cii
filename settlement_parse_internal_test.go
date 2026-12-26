@@ -182,6 +182,46 @@ func TestGoblNewPaymentDetails(t *testing.T) {
 		assert.Equal(t, cbc.Code("COBADEFFXXX"), pymt.Instructions.CreditTransfer[0].BIC)
 	})
 
+	t.Run("payment means type 1 with reference only is parsed", func(t *testing.T) {
+		pymt, err := goblNewPaymentDetails(&Settlement{
+			Summary:          &Summary{},
+			PaymentReference: "INV-2026-REF-ONLY",
+			PaymentMeans:     []*PaymentMeans{{TypeCode: "1"}},
+		})
+
+		require.NoError(t, err)
+		require.NotNil(t, pymt)
+		require.NotNil(t, pymt.Instructions)
+		assert.Equal(t, pay.MeansKeyAny, pymt.Instructions.Key)
+		assert.Equal(t, cbc.Code("1"), pymt.Instructions.Ext.Get(untdid.ExtKeyPaymentMeans))
+		assert.Equal(t, cbc.Code("INV-2026-REF-ONLY"), pymt.Instructions.Ref)
+		assert.Empty(t, pymt.Instructions.Detail)
+		assert.Empty(t, pymt.Instructions.CreditTransfer)
+		assert.Nil(t, pymt.Instructions.Card)
+		assert.Nil(t, pymt.Instructions.DirectDebit)
+	})
+
+	t.Run("payment means type 1 with information only is parsed", func(t *testing.T) {
+		pymt, err := goblNewPaymentDetails(&Settlement{
+			Summary: &Summary{},
+			PaymentMeans: []*PaymentMeans{{
+				TypeCode:    "1",
+				Information: "Wire transfer instructions",
+			}},
+		})
+
+		require.NoError(t, err)
+		require.NotNil(t, pymt)
+		require.NotNil(t, pymt.Instructions)
+		assert.Equal(t, pay.MeansKeyAny, pymt.Instructions.Key)
+		assert.Equal(t, cbc.Code("1"), pymt.Instructions.Ext.Get(untdid.ExtKeyPaymentMeans))
+		assert.Empty(t, pymt.Instructions.Ref)
+		assert.Equal(t, "Wire transfer instructions", pymt.Instructions.Detail)
+		assert.Empty(t, pymt.Instructions.CreditTransfer)
+		assert.Nil(t, pymt.Instructions.Card)
+		assert.Nil(t, pymt.Instructions.DirectDebit)
+	})
+
 	t.Run("payment means type 1 with card or direct debit is parsed", func(t *testing.T) {
 		pymtCard, err := goblNewPaymentDetails(&Settlement{
 			Summary: &Summary{},
